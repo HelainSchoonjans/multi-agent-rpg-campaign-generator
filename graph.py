@@ -10,6 +10,7 @@ Le checkpointing SqliteSaver permet de relancer `main.py` après une
 interruption : LangGraph reprend exactement au dernier noeud non terminé.
 """
 from __future__ import annotations
+import sqlite3
 from pathlib import Path
 from langgraph.graph import StateGraph, END
 from langgraph.checkpoint.sqlite import SqliteSaver
@@ -88,5 +89,7 @@ def construire_graphe(dossier_checkpoint: str):
     graph.add_edge("latex_builder", END)
 
     Path(dossier_checkpoint).mkdir(parents=True, exist_ok=True)
-    checkpointer = SqliteSaver.from_conn_string(str(Path(dossier_checkpoint) / "checkpoints.sqlite"))
+    db_path = str(Path(dossier_checkpoint) / "checkpoints.sqlite")
+    conn = sqlite3.connect(db_path, check_same_thread=False)
+    checkpointer = SqliteSaver(conn)
     return graph.compile(checkpointer=checkpointer)
