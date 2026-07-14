@@ -1,0 +1,52 @@
+\documentclass[11pt]{book}
+\usepackage[french]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage{geometry}
+\usepackage{titlesec}
+\geometry{margin=2.5cm}
+
+\title{ {{ config.univers }} \\ \large Campagne {{ config.systeme }} }
+\author{Généré automatiquement}
+\date{}
+
+\begin{document}
+\maketitle
+\tableofcontents
+
+{% for arc in arcs %}
+\chapter{ {{ arc.titre }} }
+{{ arc.resume }}
+
+{% for session in sessions if session.arc_titre == arc.titre %}
+\section{ {{ session.titre }} }
+{{ session.contenu }}
+{% endfor %}
+
+{% endfor %}
+
+\appendix
+\chapter{Personnages non joueurs}
+{% for pnj in pnjs %}
+\section{ {{ pnj.titre }} }
+{{ pnj.contenu }}
+{% endfor %}
+
+\chapter{Lieux}
+{% for lieu in lieux %}
+\section{ {{ lieu.titre }} }
+{{ lieu.contenu }}
+{% endfor %}
+
+\chapter{Rencontres}
+{% for r in rencontres %}
+\section{ {{ r.titre }} (difficulté : {{ r.difficulte_cible }})}
+{{ r.description }}
+{% endfor %}
+
+\chapter{Récompenses}
+{% for rec in recompenses %}
+\section{ {{ rec.titre }} }
+{{ rec.contenu }}
+{% endfor %}
+
+\end{document}
