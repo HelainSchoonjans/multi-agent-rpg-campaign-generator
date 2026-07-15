@@ -18,10 +18,13 @@ UNIQUEMENT un JSON de la forme :
 {{
   "arcs": [{{"titre": "...", "resume": "...", "sessions_estimees": 3}}, ...],
   "taches": [
-    {{"titre": "...", "agent": "npc_generator|encounter_balancer|description|scenario_challenge|loot_reward"}}
+    {{"titre": "...", "agent": "npc_generator"}}
   ]
 }}
 Chaque arc doit générer plusieurs tâches réparties entre les agents disponibles.
+La valeur de "agent" doit être EXACTEMENT l'un de ces cinq choix (un seul par tâche,
+sans combiner avec |) :
+  npc_generator, encounter_balancer, description, scenario_challenge, loot_reward
 Ne rends que le JSON, sans texte autour."""
 
 

@@ -34,6 +34,8 @@ AGENT_POUR_ROLE = {
     "loot_reward": noeud_generation_recompense,
 }
 
+MAX_ITERATIONS = 50
+
 
 def _prochaine_tache(state: CampagneState) -> dict | None:
     for tache in state.get("plan", []):
@@ -42,13 +44,25 @@ def _prochaine_tache(state: CampagneState) -> dict | None:
     return None
 
 
+def _resoudre_agent(nom_agent: str):
+    """Résout un nom d'agent, y compris les valeurs pipe-séparées produites
+    parfois par le LLM (ex: 'description|scenario_challenge'). Retourne la
+    fonction du premier rôle reconnu, ou lève KeyError si aucun n'est connu."""
+    for role in nom_agent.split("|"):
+        role = role.strip()
+        if role in AGENT_POUR_ROLE:
+            return AGENT_POUR_ROLE[role]
+    raise KeyError(f"Aucun agent connu dans '{nom_agent}'. Rôles disponibles : {list(AGENT_POUR_ROLE)}")
+
+
 def noeud_dispatch(state: CampagneState) -> dict:
     tache = _prochaine_tache(state)
     if tache is None:
         return {"tache_courante": None}
-    fn = AGENT_POUR_ROLE[tache["agent"]]
+    fn = _resoudre_agent(tache["agent"])
     resultat = fn(state, tache)
     resultat["tache_courante"] = tache["id"]
+    resultat["iteration"] = state.get("iteration", 0) + 1
     return resultat
 
 
@@ -58,6 +72,9 @@ def noeud_verif_wrapper(state: CampagneState) -> dict:
 
 
 def _route_apres_verification(state: CampagneState) -> str:
+    if state.get("iteration", 0) >= MAX_ITERATIONS:
+        # Disjoncteur : force la sortie pour éviter une boucle infinie
+        return "latex"
     en_attente = [t for t in state.get("plan", []) if t["statut"] in ("a_faire", "echec_verification")]
     echecs_definitifs = [t for t in state.get("plan", []) if t["statut"] == "echec_definitif"]
     if echecs_definitifs and not en_attente:

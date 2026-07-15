@@ -24,12 +24,22 @@ def verifier_continuite(bible: dict, nouveau_contenu: str) -> tuple[bool, str]:
 
 
 def _embedding_similarite(a: str, b: str) -> float:
-    from langchain_ollama import OllamaEmbeddings
-    import numpy as np
-    emb = OllamaEmbeddings(model="nomic-embed-text")
-    va, vb = emb.embed_query(a), emb.embed_query(b)
-    va, vb = np.array(va), np.array(vb)
-    return float(va @ vb / (np.linalg.norm(va) * np.linalg.norm(vb)))
+    try:
+        from langchain_ollama import OllamaEmbeddings
+        import numpy as np
+        emb = OllamaEmbeddings(model="nomic-embed-text")
+        va, vb = emb.embed_query(a), emb.embed_query(b)
+        va, vb = np.array(va), np.array(vb)
+        return float(va @ vb / (np.linalg.norm(va) * np.linalg.norm(vb)))
+    except Exception:
+        # nomic-embed-text non disponible : similarité lexicale naïve (bag-of-words)
+        import re
+        def tokens(t: str) -> set:
+            return set(re.findall(r"\w+", t.lower()))
+        ta, tb = tokens(a), tokens(b)
+        if not ta or not tb:
+            return 0.0
+        return len(ta & tb) / len(ta | tb)
 
 
 def verifier_variete(nouveau_contenu: str, contenus_existants: list[str], seuil: float = 0.90) -> tuple[bool, float]:

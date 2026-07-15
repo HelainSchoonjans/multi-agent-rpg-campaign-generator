@@ -4,6 +4,8 @@ Ce projet contient deux scripts indépendants mais complémentaires :
 
 - **Script 1** (`main.py`) — génère une campagne complète à partir de paramètres de haut niveau.
 - **Script 2** (`adaptation/main.py`) — adapte la campagne générée aux personnages et aux choix réels des joueurs.
+- **afficher_campagne**: affiche le contenu de la campagne en cours de génération ex: python afficher_campagne.py --campagne pierrenoire --section sessions --complet
+- **tools/monitor/status.py et watch.py: scripts pour montrer la progression ou watch le status de la génération
 
 ## Architecture
 

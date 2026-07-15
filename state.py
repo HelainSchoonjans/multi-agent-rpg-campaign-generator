@@ -11,6 +11,20 @@ def merge_dict(a: dict, b: dict) -> dict:
     return out
 
 
+def merge_plan(old: list, updates: list) -> list:
+    """Met à jour les tâches existantes par id, ajoute les nouvelles.
+
+    Remplace operator.add pour éviter l'accumulation de doublons : chaque
+    écriture {"plan": [tache_maj]} écrase la tâche existante au lieu de
+    l'empiler, ce qui permet à _prochaine_tache de voir le bon statut et
+    empêche la boucle infinie dispatch → verification → dispatch.
+    """
+    index = {t["id"]: t for t in old}
+    for t in updates:
+        index[t["id"]] = t   # écrase si existant, ajoute sinon
+    return list(index.values())
+
+
 class Tache(TypedDict):
     id: str
     titre: str
@@ -25,7 +39,7 @@ class CampagneState(TypedDict):
     config: dict
 
     # Plan produit par le PlannerAgent : liste de tâches (pattern deep-agent "todo list")
-    plan: Annotated[list[Tache], operator.add]
+    plan: Annotated[list[Tache], merge_plan]
 
     # Mémoire long-terme / bible de continuité (lieux, PNJ, décisions, fils narratifs)
     bible: Annotated[dict, merge_dict]

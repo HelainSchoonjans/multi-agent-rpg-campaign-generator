@@ -2,17 +2,19 @@
 
 Permet d'utiliser des modèles différents selon la tâche (ex: un petit modèle
 rapide pour la génération de descriptions, un plus gros pour la planification).
+
+Modèles disponibles par défaut (peut être surchargé via MODELES_PAR_ROLE) :
+- Rôles lourds (planification, vérification) : qwen2.5:7b
+- Rôles légers (génération de contenu)       : llama3.2:3b
 """
 from __future__ import annotations
 from langchain_ollama import ChatOllama
 
-MODELE_PAR_DEFAUT = "llama3.1:8b"
+MODELE_PAR_DEFAUT = "qwen2.5:7b"
 
-# Surcharge possible par agent, ex: PLANIFICATION plus exigeante -> modèle plus gros
-MODELES_PAR_ROLE = {
-    "planificateur": "llama3.1:70b",
-    "verificateur": "llama3.1:70b",
-}
+# Tous les rôles utilisent le même modèle pour éviter les rechargements coûteux.
+# Modifier ici pour affecter un modèle différent par rôle si la VRAM le permet.
+MODELES_PAR_ROLE: dict[str, str] = {}
 
 
 def get_llm(role: str, temperature: float = 0.8) -> ChatOllama:
