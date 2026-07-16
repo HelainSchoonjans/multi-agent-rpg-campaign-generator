@@ -22,19 +22,23 @@ Organisation attendue sur disque (par défaut) :
 Exemples d'utilisation :
 
     # Aperçu de la campagne "pierrenoire" (dernier checkpoint)
-    python3 afficher_campagne.py --campagne pierrenoire
+    python afficher_campagne.py --campagne pierrenoire
 
     # Contenu complet (sans troncature) d'une section précise
-    python3 afficher_campagne.py --campagne pierrenoire --section sessions --complet
+    python afficher_campagne.py --campagne pierrenoire --section sessions --complet
 
     # Lister les campagnes disponibles
-    python3 afficher_campagne.py --lister-campagnes
+    python afficher_campagne.py --lister-campagnes
 
     # Voir l'historique des checkpoints (itérations successives)
-    python3 afficher_campagne.py --campagne pierrenoire --historique
+    python afficher_campagne.py --campagne pierrenoire --historique
+
+    # Générer un fichier Markdown (défaut : ./campagnes/pierrenoire/pierrenoire.md) plutôt qu'un
+    # affichage console
+    python afficher_campagne.py --campagne pierrenoire --format markdown
 
     # Exporter l'état brut décodé en JSON
-    python3 afficher_campagne.py --campagne pierrenoire --json --sortie etat.json
+    python afficher_campagne.py --campagne pierrenoire --format json --sortie etat.json
 """
 
 from __future__ import annotations
@@ -429,6 +433,21 @@ def afficher_bible(cv: dict, out: list[str], complet: bool) -> None:
             out.append(indenter(tronquer(str(a), complet, 300), "    - "))
 
 
+CHAMPS_CONTENU_CANDIDATS = ("contenu", "description")
+
+
+def resoudre_champ_contenu(elt: dict, champ_contenu: str) -> Optional[str]:
+    """Retourne (clé, valeur) du champ de contenu principal d'un élément.
+    Certaines listes (ex: rencontres) stockent le texte long sous 'description'
+    plutôt que 'contenu' : on essaie les deux plutôt que de le rater et de le
+    faire passer, non tronqué et non ré-indenté, dans les 'champs additionnels'.
+    """
+    for cle in (champ_contenu,) + CHAMPS_CONTENU_CANDIDATS:
+        if elt.get(cle):
+            return cle
+    return None
+
+
 def afficher_liste_textuelle(
     cv: dict, cle: str, titre_section: str, out: list[str], complet: bool,
     champ_titre: str = "titre", champ_contenu: str = "contenu",
@@ -440,12 +459,13 @@ def afficher_liste_textuelle(
     for i, elt in enumerate(elements, 1):
         nom = elt.get(champ_titre, f"(élément {i})")
         out.append(f"\n  {i}. {nom}")
-        contenu = elt.get(champ_contenu)
+        cle_contenu = resoudre_champ_contenu(elt, champ_contenu)
+        contenu = elt.get(cle_contenu) if cle_contenu else None
         if contenu:
             out.append(indenter(tronquer(str(contenu), complet)))
         # Champs additionnels utiles (ex: budget XP des rencontres)
         for k, v in elt.items():
-            if k in (champ_titre, champ_contenu, "tache_id"):
+            if k in (champ_titre, cle_contenu, "tache_id"):
                 continue
             if isinstance(v, (dict, list)):
                 out.append(f"     {k}: {json.dumps(v, ensure_ascii=False)}")
@@ -470,6 +490,211 @@ SECTIONS_DISPONIBLES = [
     "config", "progression", "plan", "bible", "arcs",
     "sessions", "rencontres", "pnjs", "lieux", "recompenses",
 ]
+
+
+# ---------------------------------------------------------------------------
+# Rendu Markdown
+# ---------------------------------------------------------------------------
+#
+# Le texte généré par les agents (sessions, PNJ, lieux...) contient déjà ses
+# propres titres Markdown (### Scénario, #### Étape 1...). Pour les imbriquer
+# proprement sous les titres de section du document final (## Sessions, ###
+# 1. Titre de la tâche), on "rétrograde" leurs niveaux de 2 crans plutôt que
+# de les laisser entrer en collision avec la structure du document.
+
+_RE_TITRE_MD = __import__("re").compile(r"^(#{1,6})(\s+)", flags=__import__("re").MULTILINE)
+
+
+def retrograder_titres_md(texte: str, decalage: int = 2) -> str:
+    """Décale les titres Markdown (#, ##...) d'un texte de `decalage` niveaux,
+    plafonné à 6 (niveau maximal en Markdown)."""
+
+    def _decaler(match: "__import__('re').Match") -> str:
+        niveau = min(len(match.group(1)) + decalage, 6)
+        return "#" * niveau + match.group(2)
+
+    return _RE_TITRE_MD.sub(_decaler, texte)
+
+
+def echapper_pipe_md(texte: str) -> str:
+    """Échappe les caractères '|' pour ne pas casser une cellule de tableau Markdown."""
+    return str(texte).replace("|", "\\|").replace("\n", " ")
+
+
+def bloc_contenu_md(texte: str, complet: bool, limite: int = 400, decalage_titres: int = 2) -> str:
+    """Prépare un bloc de contenu (texte long généré par un agent) pour
+    insertion dans le document : troncature éventuelle puis rétrogradation
+    des titres Markdown qu'il contient."""
+    texte = tronquer(texte, complet, limite)
+    return retrograder_titres_md(texte, decalage_titres)
+
+
+def afficher_config_md(cv: dict, out: list[str]) -> None:
+    config = cv.get("config", {})
+    if not config:
+        return
+    out.append("## Paramètres de la campagne\n")
+    libelles = {
+        "univers": "Univers",
+        "systeme": "Système",
+        "niveau_min": "Niveau min.",
+        "niveau_max": "Niveau max.",
+        "nb_joueurs": "Nombre de joueurs",
+        "longueur_sessions": "Longueur des sessions (h)",
+        "ton": "Ton",
+        "dossier_destination": "Dossier de destination",
+    }
+    out.append("| Paramètre | Valeur |")
+    out.append("|---|---|")
+    for cle, libelle in libelles.items():
+        if cle in config:
+            out.append(f"| {libelle} | {echapper_pipe_md(config[cle])} |")
+    out.append("")
+
+
+def afficher_progression_md(cv: dict, out: list[str]) -> None:
+    out.append("## Progression\n")
+    out.append(f"- **Statut global** : {cv.get('statut_global', 'inconnu')}")
+    out.append(f"- **Itération** : {cv.get('iteration', '?')}")
+    out.append(f"- **Tâche courante** : {cv.get('tache_courante', '-')}")
+
+    plan = cv.get("plan", [])
+    if plan:
+        compteurs: dict[str, int] = {}
+        for tache in plan:
+            statut = tache.get("statut", "inconnu")
+            compteurs[statut] = compteurs.get(statut, 0) + 1
+        resume = ", ".join(f"{s}: {n}" for s, n in sorted(compteurs.items()))
+        out.append(f"- **Tâches du plan** ({len(plan)} au total) : {resume}")
+
+    rapports = cv.get("rapports_verification", [])
+    if rapports:
+        ok = sum(1 for r in rapports if r.get("ok"))
+        out.append(f"- **Rapports de vérification** : {ok}/{len(rapports)} OK")
+    out.append("")
+
+
+def afficher_plan_md(cv: dict, out: list[str], complet: bool) -> None:
+    plan = cv.get("plan", [])
+    if not plan:
+        return
+    out.append(f"## Plan de génération ({len(plan)} tâches)\n")
+    marques = {"fait": "x", "en_cours": " ", "echec": " "}
+    for tache in plan:
+        statut = tache.get("statut", "?")
+        case = marques.get(statut, " ")
+        suffixe = " ⚠️ échec" if statut == "echec" else (" ⏳ en cours" if statut == "en_cours" else "")
+        out.append(
+            f"- [{case}] `{tache.get('id', '')}` — {tache.get('titre', '(sans titre)')}"
+            f" (agent : `{tache.get('agent', '?')}`){suffixe}"
+        )
+    out.append("")
+
+
+def afficher_bible_md(cv: dict, out: list[str], complet: bool) -> None:
+    bible = cv.get("bible", {})
+    if not bible:
+        return
+    out.append("## Bible de campagne\n")
+    out.append(f"- **Reprise détectée** : {bible.get('reprise_detectee')}")
+    arcs_resumes = bible.get("arcs_resumes", [])
+    if arcs_resumes:
+        out.append("\n**Arcs résumés :**\n")
+        for a in arcs_resumes:
+            out.append(f"- {tronquer(str(a), complet, 300)}")
+    out.append("")
+
+
+def afficher_liste_textuelle_md(
+    cv: dict, cle: str, titre_section: str, out: list[str], complet: bool,
+    champ_titre: str = "titre", champ_contenu: str = "contenu",
+) -> None:
+    elements = cv.get(cle, [])
+    if not elements:
+        return
+    out.append(f"## {titre_section} ({len(elements)})\n")
+    for i, elt in enumerate(elements, 1):
+        nom = elt.get(champ_titre, f"(élément {i})")
+        out.append(f"### {i}. {nom}\n")
+
+        cle_contenu = resoudre_champ_contenu(elt, champ_contenu)
+
+        # Champs additionnels utiles (ex: difficulté / budget XP des rencontres),
+        # affichés avant le contenu pour un repérage rapide.
+        for k, v in elt.items():
+            if k in (champ_titre, cle_contenu, "tache_id"):
+                continue
+            if isinstance(v, (dict, list)):
+                out.append(f"- **{k}** : `{json.dumps(v, ensure_ascii=False)}`")
+            elif v not in (None, ""):
+                out.append(f"- **{k}** : {v}")
+
+        contenu = elt.get(cle_contenu) if cle_contenu else None
+        if contenu:
+            out.append("")
+            out.append(bloc_contenu_md(str(contenu), complet))
+        out.append("")
+
+
+def afficher_arcs_md(cv: dict, out: list[str], complet: bool) -> None:
+    arcs = cv.get("arcs", [])
+    if not arcs:
+        return
+    out.append(f"## Arcs narratifs ({len(arcs)})\n")
+    for i, arc in enumerate(arcs, 1):
+        out.append(f"### {i}. {arc.get('titre', '(sans titre)')} "
+                    f"*(~{arc.get('sessions_estimees', '?')} session(s))*\n")
+        resume = arc.get("resume")
+        if resume:
+            out.append(tronquer(resume, complet, 500))
+        out.append("")
+
+
+def construire_affichage_markdown(
+    checkpoint: dict, campagne: str, complet: bool, sections: list[str]
+) -> str:
+    cv = checkpoint.get("channel_values", {})
+    out: list[str] = []
+
+    out.append(f"# Campagne : {campagne}\n")
+    out.append(
+        f"*Checkpoint : `{checkpoint.get('id', '?')}` "
+        f"&nbsp;|&nbsp; Horodatage : {checkpoint.get('ts', '?')}*\n"
+    )
+
+    if "config" in sections:
+        afficher_config_md(cv, out)
+    if "progression" in sections:
+        afficher_progression_md(cv, out)
+    if "plan" in sections:
+        afficher_plan_md(cv, out, complet)
+    if "bible" in sections:
+        afficher_bible_md(cv, out, complet)
+    if "arcs" in sections:
+        afficher_arcs_md(cv, out, complet)
+    if "sessions" in sections:
+        afficher_liste_textuelle_md(cv, "sessions", "Sessions générées", out, complet)
+    if "rencontres" in sections:
+        afficher_liste_textuelle_md(cv, "rencontres", "Rencontres", out, complet)
+    if "pnjs" in sections:
+        afficher_liste_textuelle_md(cv, "pnjs", "PNJ", out, complet)
+    if "lieux" in sections:
+        afficher_liste_textuelle_md(cv, "lieux", "Lieux", out, complet)
+    if "recompenses" in sections:
+        afficher_liste_textuelle_md(cv, "recompenses", "Récompenses", out, complet)
+
+    return "\n".join(out).rstrip() + "\n"
+
+
+def construire_historique_markdown(conn: sqlite3.Connection, thread_id: str, campagne: str) -> str:
+    lignes = [f"# Historique des checkpoints — {campagne}\n", "| Checkpoint | Étape | Source |", "|---|---|---|"]
+    for checkpoint_id, metadata_blob in lister_checkpoints(conn, thread_id):
+        try:
+            meta = json.loads(metadata_blob) if metadata_blob else {}
+        except (json.JSONDecodeError, TypeError):
+            meta = {}
+        lignes.append(f"| `{checkpoint_id}` | {meta.get('step', '?')} | {meta.get('source', '?')} |")
+    return "\n".join(lignes) + "\n"
 
 
 def construire_affichage(
@@ -559,12 +784,19 @@ def parse_arguments(argv: Optional[list[str]] = None) -> argparse.Namespace:
         help="Liste les campagnes disponibles dans --campagnes-dir puis quitte.",
     )
     parser.add_argument(
+        "--format", "-f", choices=["texte", "markdown", "json"], default="texte",
+        help="Format de sortie : 'texte' (affichage console, défaut), "
+             "'markdown' (fichier .md structuré, écrit sur disque par défaut), "
+             "ou 'json' (état brut décodé).",
+    )
+    parser.add_argument(
         "--json", action="store_true",
-        help="Exporte l'état décodé (channel_values) au format JSON brut au lieu du texte formaté.",
+        help="Raccourci équivalent à --format json (conservé pour compatibilité).",
     )
     parser.add_argument(
         "--sortie", "-o",
-        help="Fichier où écrire le résultat (défaut : affichage à l'écran).",
+        help="Fichier où écrire le résultat. En mode --format markdown, "
+             "défaut : ./<campagne>.md. Pour les autres formats, défaut : affichage à l'écran.",
     )
     return parser.parse_args(argv)
 
@@ -587,19 +819,27 @@ def main(argv: Optional[list[str]] = None) -> int:
         print("Erreur : l'option --campagne est requise (ou utilisez --lister-campagnes).", file=sys.stderr)
         return 2
 
+    format_sortie = "json" if args.json else args.format
+
     try:
         db_path = trouver_base_campagne(campagnes_dir, args.campagne)
         conn = ouvrir_connexion(db_path)
         thread_id = choisir_thread_id(conn, args.campagne)
 
         if args.historique:
-            resultat = construire_historique(conn, thread_id)
+            if format_sortie == "markdown":
+                resultat = construire_historique_markdown(conn, thread_id, args.campagne)
+            else:
+                resultat = construire_historique(conn, thread_id)
         else:
             checkpoint = charger_checkpoint(conn, thread_id, args.checkpoint)
-            if args.json:
+            if format_sortie == "json":
                 resultat = json.dumps(
                     checkpoint.get("channel_values", {}), ensure_ascii=False, indent=2
                 )
+            elif format_sortie == "markdown":
+                sections = args.sections or SECTIONS_DISPONIBLES
+                resultat = construire_affichage_markdown(checkpoint, args.campagne, args.complet, sections)
             else:
                 sections = args.sections or SECTIONS_DISPONIBLES
                 resultat = construire_affichage(checkpoint, args.campagne, args.complet, sections)
@@ -612,9 +852,16 @@ def main(argv: Optional[list[str]] = None) -> int:
         except Exception:
             pass
 
-    if args.sortie:
-        Path(args.sortie).write_text(resultat, encoding="utf-8")
-        print(f"Résultat écrit dans : {args.sortie}")
+    # En mode markdown, on écrit un fichier par défaut plutôt que d'inonder
+    # la console (c'est tout l'intérêt de ce format) : ./<campagne>.md sauf
+    # si --sortie précise un autre chemin.
+    sortie = args.sortie
+    if sortie is None and format_sortie == "markdown":
+        sortie = f"campagnes/{args.campagne}/{args.campagne}.md"
+
+    if sortie:
+        Path(sortie).write_text(resultat, encoding="utf-8")
+        print(f"Résultat écrit dans : {sortie}")
     else:
         print(resultat)
 

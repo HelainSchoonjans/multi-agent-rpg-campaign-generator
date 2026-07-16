@@ -9,11 +9,11 @@ from state import CampagneState
 PROMPT_PNJ = """Système {systeme}, univers {univers}. Crée un PNJ pour la tâche
 "{titre_tache}". Donne : nom, apparence, personnalité, motivation, secret,
 et lien avec l'intrigue en cours (contexte : {contexte_bible}).
-Statistiques de jeu uniquement si le PNJ peut se battre (niveau de puissance
-cohérent avec des personnages niveau {niveau_min}-{niveau_max})."""
+Plutôt que des statistiques détaillées décrit le personnage ou monstre de manière à ce que le mj puisse le créer/consulter dans les livres de référence 
+Exemple: Alric, Humain voleur de niveau 3 et dague de maître ou Sbluluth, illithid intriguant"""
 
 PROMPT_LIEU = """Système {systeme}, univers {univers}. Décris un lieu/une salle
-pour la tâche "{titre_tache}". Ambiance sensorielle (vue/son/odeur), un élément
+pour la tâche "{titre_tache}". Rédige une description en un paragraphe destinée à être lue aux joueurs. Pour le mj décrit un élément
 interactif ou un danger caché, et un accroche pour la suite de l'aventure.
 Contexte de continuité à respecter : {contexte_bible}"""
 

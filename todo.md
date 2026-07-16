@@ -16,6 +16,8 @@ Problèmes de fond
 7. Vérification qui ne vérifie rien de tout ça. 85/85 rapports de vérification sont « OK », alors que les problèmes ci-dessus sont détectables textuellement. L'agent verification valide probablement juste la présence/structure de sortie, pas la cohérence de fond.
 8. Bruit encodage. Tous les caractères accentués du fichier sont remplacés par � (perte irréversible, pas juste un mauvais charset d'affichage) — probablement un export en cp1252/console Windows plutôt qu'en UTF-8 forcé.
 Recommandations pour le réseau d'agents
+
+
 Priorité haute — cohérence de canon
 
 Créer un registre d'entités partagé (noms de lieux, PNJ, factions) alimenté au fil de l'eau et consulté en contexte par npc_generator, description et scenario_challenge avant toute génération — avec un check de similarité (fuzzy match) pour bloquer les doublons/quasi-doublons de noms.

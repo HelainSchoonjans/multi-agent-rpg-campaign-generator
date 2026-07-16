@@ -20,10 +20,12 @@ Budget XP disponible pour cette rencontre (déjà calculé) :
 Difficulté cible demandée : {difficulte_cible}
 Contexte narratif de la tâche : {titre_tache}
 
-Propose 1 à 4 types de monstres cohérents avec l'univers et leur nombre, avec
+Propose 1 à 4 types de monstres et/ou pièges/facteurs environnementaux cohérents avec l'univers et leur nombre, avec
 leur XP individuelle approximative, de sorte que le total ajusté (après
 multiplicateur de groupe) tombe dans la fourchette de la difficulté cible.
 Explique brièvement le rôle tactique de chaque monstre dans la rencontre.
+
+N'hésite pas à avoir des enjeux dans la recontre autre que le combat lui-même, pour rendre la recontre intéressante au delà de son aspect tactique. Exemple: s'enfuir, protéger des civils, etc.
 """
 
 
